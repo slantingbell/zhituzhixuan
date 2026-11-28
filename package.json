@@ -1,0 +1,20 @@
+{
+  "name": "zhitu-zhixuan",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "web",
+    "server"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "concurrently -n web,server -c cyan,magenta \"npm run dev -w web\" \"npm run dev -w server\"",
+    "build": "npm run build -w server && npm run build -w web",
+    "start": "concurrently -n web,server -c cyan,magenta \"npm run start -w web\" \"npm run start -w server\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
