@@ -203,3 +203,4 @@ location /     { root /var/www/zhitu; try_files $uri $uri/ /index.html; }
 ## 边界
 
 本项目是产品与交互原型，不是经过心理测量学验证的测评工具。情景选择、画像分数与岗位匹配度只用于支持反思和下一步行动，不能预测长期职业表现。详细说明见 `/method`。
+
