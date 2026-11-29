@@ -66,6 +66,12 @@ interface StoreValue {
   togglePlanTask: (id: string) => void;
   setWeeklyHours: (v: number) => void;
   setReport: (r: ReportPayload | null) => void;
+  resetInterview: () => void;
+  resetScenes: () => void;
+  resetProfile: () => void;
+  resetTasks: () => void;
+  resetReport: () => void;
+  resetMatching: () => void;
   reset: () => void;
   loadDemo: () => void;
 }
@@ -271,6 +277,63 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setState((s) => ({ ...s, report: r }));
   }, []);
 
+  const resetInterview = useCallback(() => {
+    setState((s) => ({
+      ...s,
+      intake: emptyState().intake,
+      interviewPlan: null,
+      followups: [],
+      customAnswers: {},
+      evidence: s.evidence.filter((e) => e.source !== "interview"),
+      profileText: null,
+      report: null,
+      jobGuidance: null,
+    }));
+  }, []);
+
+  const resetScenes = useCallback(() => {
+    setState((s) => ({
+      ...s,
+      answers: [],
+      evidence: s.evidence.filter((e) => e.source !== "scene"),
+      profileText: null,
+      report: null,
+      jobGuidance: null,
+    }));
+  }, []);
+
+  const resetProfile = useCallback(() => {
+    setState((s) => ({ ...s, profileText: null, report: null, jobGuidance: null }));
+  }, []);
+
+  const resetTasks = useCallback(() => {
+    setState((s) => ({
+      ...s,
+      tasks: [],
+      taskArtifacts: {},
+      skippedTasks: [],
+      evidence: s.evidence.filter((e) => e.source !== "task"),
+      profileText: null,
+      report: null,
+      jobGuidance: null,
+    }));
+  }, []);
+
+  const resetReport = useCallback(() => {
+    setState((s) => ({ ...s, report: null }));
+  }, []);
+
+  const resetMatching = useCallback(() => {
+    setState((s) => ({
+      ...s,
+      selectedDirection: null,
+      skillAnswers: [],
+      planDone: {},
+      weeklyHours: 10,
+      jobGuidance: null,
+    }));
+  }, []);
+
   const reset = useCallback(() => {
     setState(emptyState());
     try {
@@ -309,6 +372,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     togglePlanTask,
     setWeeklyHours,
     setReport,
+    resetInterview,
+    resetScenes,
+    resetProfile,
+    resetTasks,
+    resetReport,
+    resetMatching,
     reset,
     loadDemo,
   };

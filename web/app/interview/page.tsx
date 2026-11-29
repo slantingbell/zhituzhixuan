@@ -10,7 +10,8 @@ import { classifyMajor } from "@/lib/major";
 import { fallbackSteps } from "@/lib/interview-plans";
 import { useStore } from "@/lib/store";
 import type { Evidence } from "@/lib/types";
-import { Btn, Eyebrow, Pill, SectionHead } from "@/components/ui";
+import { Btn, Eyebrow, Pill, ResetButton, SectionHead } from "@/components/ui";
+import { MicButton } from "@/components/voice-input";
 
 interface StepDef {
   key: string;
@@ -101,15 +102,8 @@ const ANGLE_CYCLE = ["经历", "他人视角", "反事实", "现实约束"] as c
 const SOFT_LIMIT = 3;
 const MAX_FOLLOWUPS = 4;
 
-const ANSWER_PLACEHOLDER: Record<string, string> = {
-  经历: "例如：那天具体在做什么，做了多久，最后停在哪一步",
-  他人视角: "例如：老师或队友当时具体说了什么，你认同哪部分、不认同哪部分",
-  反事实: "例如：如果没有成绩要求，你大概还会不会做，为什么",
-  现实约束: "例如：家里的态度、经济压力、城市选择，具体是怎么影响你的",
-};
-
 export default function InterviewPage() {
-  const { state, updateIntake, completeIntake, addEvidence, addFollowupNote, setInterviewPlan, setCustomAnswer } =
+  const { state, updateIntake, completeIntake, addEvidence, addFollowupNote, setInterviewPlan, setCustomAnswer, resetInterview } =
     useStore();
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -125,9 +119,9 @@ export default function InterviewPage() {
             angle: s.angle as "经历" | "他人视角" | "反事实" | "现实约束",
             prompt: s.agentPrompt,
             helper: s.helper,
-            examples: s.examples,
+            examples: [],
           }))
-        : fallbackSteps(discipline.key);
+        : fallbackSteps(discipline.key).map((s) => ({ ...s, examples: [] }));
   const planSteps: StepDef[] = rawPlan.map((s, i) => ({
     key: s.key,
     index: String(i + 2).padStart(2, "0"),
@@ -146,6 +140,10 @@ export default function InterviewPage() {
   const [round, setRound] = useState(0);
   const [notes, setNotes] = useState<{ question: string; answer: string; angle?: string }[]>([]);
   const [saving, setSaving] = useState(false);
+  const [generatedExamples, setGeneratedExamples] = useState<Record<string, string[]>>({});
+  const [exampleLoading, setExampleLoading] = useState(false);
+  const [followupExample, setFollowupExample] = useState("");
+  const requestedExamples = useRef<Set<string>>(new Set());
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -179,10 +177,52 @@ export default function InterviewPage() {
     };
   }, [state.intake.major, state.intake.grade, discipline.key, storedPlan, setInterviewPlan]);
 
+  // 示例按“这道题 + 当前专业”现场生成，不用固定文案；大模型计划已带示例时直接复用
+  const loadQuestionExamples = async (input: { title: string; prompt: string; angle: string }) => {
+    const major = state.intake.major.trim();
+    if (major.length < 2) return [] as string[];
+    try {
+      const res = await fetch(apiUrl("/api/agent/interview-examples"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ major, grade: state.intake.grade, ...input }),
+      });
+      const data = await res.json();
+      return Array.isArray(data?.examples) ? (data.examples as string[]).slice(0, 3) : [];
+    } catch {
+      return [] as string[];
+    }
+  };
+
+  useEffect(() => {
+    const cur = steps[step];
+    if (!cur || cur.key === "basics" || cur.examples.length > 0) return;
+    const major = state.intake.major.trim();
+    if (major.length < 2) return;
+    const cacheKey = `${major}|${cur.key}|${cur.agentPrompt.slice(0, 16)}`;
+    if (requestedExamples.current.has(cacheKey)) return;
+    requestedExamples.current.add(cacheKey);
+    let cancelled = false;
+    setExampleLoading(true);
+    void loadQuestionExamples({ title: cur.title, prompt: cur.agentPrompt, angle: cur.angle })
+      .then((ex) => {
+        if (!cancelled && ex.length) setGeneratedExamples((prev) => ({ ...prev, [cacheKey]: ex }));
+      })
+      .finally(() => {
+        if (!cancelled) setExampleLoading(false);
+      });
+    return () => {
+      cancelled = true;
+      requestedExamples.current.delete(cacheKey);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, state.intake.major, state.intake.grade, storedPlan]);
+
   const askFollowup = async (nextRound = round) => {
     setFollowupLoading(true);
     setFollowup("");
     setQuestion("");
+    setFollowupExample("");
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
@@ -204,6 +244,9 @@ export default function InterviewPage() {
         const text = await res.text();
         setFollowup(text);
         setQuestion(text);
+        void loadQuestionExamples({ title: "动态追问", prompt: text, angle }).then((ex) =>
+          setFollowupExample(ex[0] ?? ""),
+        );
         return;
       }
       const reader = res.body.getReader();
@@ -216,6 +259,11 @@ export default function InterviewPage() {
         setFollowup(acc);
       }
       setQuestion(acc.trim());
+      if (acc.trim()) {
+        void loadQuestionExamples({ title: "动态追问", prompt: acc.trim(), angle }).then((ex) =>
+          setFollowupExample(ex[0] ?? ""),
+        );
+      }
     } catch {
       if (!ctrl.signal.aborted) setFollowup("暂时无法连接 Agent。你可以跳过追问，直接进入情景探索。");
     } finally {
@@ -283,6 +331,8 @@ export default function InterviewPage() {
   };
 
   const current = steps[step];
+  const exKey = `${state.intake.major.trim()}|${current.key}|${current.agentPrompt.slice(0, 16)}`;
+  const examples = current.examples.length > 0 ? current.examples : generatedExamples[exKey] ?? [];
   const stepFilled = (key: string) => {
     if (key === "basics") return Boolean(state.intake.major.trim());
     return Boolean(state.customAnswers[key]?.trim());
@@ -297,13 +347,18 @@ export default function InterviewPage() {
         <SectionHead
           index="STAGE 01 / INTAKE"
           title="先聊清楚你已经经历过什么"
-          desc="不是填简历。我们在找“你在哪个环节愿意多花时间”，以及哪些经历与你的想象不一致。"
+          desc="5 个问题，关于你的课程、项目和困惑。没有标准答案。"
         />
         <div className="flex items-center gap-2 pb-1">
           {done && <Pill tone="teal">已完成访谈</Pill>}
           <Pill tone="gold">约 5 分钟 · 可跳过</Pill>
+          <ResetButton scope="访谈" onReset={resetInterview} />
         </div>
       </div>
+
+      <p className="text-[11.5px] text-[var(--muted)] rounded-[8px] border border-[var(--line)] bg-white/35 px-3.5 py-2.5">
+        可以放心写：回答只保存在本机浏览器，不会存档到服务器，也没有人能看到或评价你的回答。
+      </p>
 
       <div className="grid lg:grid-cols-[270px_1fr] gap-6 items-start">
         <aside className="lg:sticky lg:top-6 space-y-3">
@@ -413,18 +468,26 @@ export default function InterviewPage() {
                   <textarea
                     className="field mt-1.5"
                     rows={7}
-                    placeholder={current.examples[0] ? `例如：${current.examples[0]}` : "写下当时的情况、你做了什么、后来怎么想"}
+                    placeholder={examples[0] ? `例如：${examples[0]}` : "写下当时的情况、你做了什么、后来怎么想"}
                     value={state.customAnswers[current.key] ?? ""}
                     onChange={(e) => setCustomAnswer(current.key, e.target.value)}
                   />
+                  <div className="mt-2 flex justify-end">
+                    <MicButton
+                      onText={(t) => {
+                        const old = state.customAnswers[current.key] ?? "";
+                        setCustomAnswer(current.key, old ? `${old} ${t}` : t);
+                      }}
+                    />
+                  </div>
                 </label>
               )}
 
-              {current.examples.length > 0 && (
+              {examples.length > 0 && (
                 <div className="mt-4">
                   <div className="text-[11px] text-[var(--muted)] mb-2">没有头绪？可以点一个示例，再改成你自己的：</div>
                   <div className="flex flex-wrap gap-2">
-                    {current.examples.map((ex) => (
+                    {examples.map((ex) => (
                       <button
                         key={ex}
                         className="text-[11.5px] px-2.5 py-1 rounded-full border border-[var(--line)] text-[var(--muted)] hover:border-[var(--teal)] hover:text-[var(--teal-deep)]"
@@ -438,6 +501,10 @@ export default function InterviewPage() {
                     ))}
                   </div>
                 </div>
+              )}
+
+              {examples.length === 0 && exampleLoading && (
+                <p className="text-[11px] text-[var(--muted)] mt-4">正在根据这道题生成示例…</p>
               )}
 
               <p className="text-[11.5px] text-[var(--muted)] mt-5">{current.helper}</p>
@@ -529,10 +596,13 @@ export default function InterviewPage() {
                   <textarea
                     className="field"
                     rows={3}
-                    placeholder={ANSWER_PLACEHOLDER[ANGLE_CYCLE[round % ANGLE_CYCLE.length]]}
+                    placeholder={followupExample ? `例如：${followupExample}` : "写下具体场景、你做了什么、后来怎么想"}
                     value={followupAnswer}
                     onChange={(e) => setFollowupAnswer(e.target.value)}
                   />
+                  <div className="mt-2 flex justify-end">
+                    <MicButton onText={(t) => setFollowupAnswer((v) => (v ? `${v} ${t}` : t))} />
+                  </div>
                   <div className="flex flex-wrap items-center gap-2 mt-3">
                     <Btn size="sm" onClick={saveNotes} disabled={!followupAnswer.trim()}>
                       {round + 1 >= MAX_FOLLOWUPS ? "记录这条，结束追问" : "记录并继续追问"}

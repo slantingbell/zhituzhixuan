@@ -14,8 +14,10 @@ import {
   type IntakeProfile,
 } from "./agent.js";
 import { extractFromText } from "./extract.js";
+import { queryJobs } from "./jobs.js";
+import { smartJobSearch } from "./liveJobs.js";
 import { searchCases, searchJobPostings, jobSearchLinks } from "./search.js";
-import { EVALUATOR_SKILL, JOB_SKILL, PROFILE_SKILL, DATASET_SKILL, SCENE_DESIGNER_SKILL, INTERVIEW_PLANNER_SKILL } from "./skills.js";
+import { EVALUATOR_SKILL, JOB_SKILL, PROFILE_SKILL, DATASET_SKILL, SCENE_DESIGNER_SKILL, INTERVIEW_PLANNER_SKILL, EXAMPLE_WRITER_SKILL } from "./skills.js";
 import { classifyMajor } from "./major.js";
 
 try {
@@ -337,7 +339,7 @@ const jobsSchema = z.object({
       }),
     )
     .min(2)
-    .max(5),
+    .max(3),
   stories: z
     .array(
       z.object({
@@ -346,8 +348,8 @@ const jobsSchema = z.object({
         basedOn: z.string().max(100),
       }),
     )
-    .min(3)
-    .max(4),
+    .min(2)
+    .max(3),
 });
 
 function ruleJobs(body: { candidates?: string[]; digest?: string; city?: string }) {
@@ -417,19 +419,24 @@ app.post("/api/agent/jobs", async (req, res) => {
         system: JOB_SKILL,
         prompt: `目标城市：${body.city ?? "未定"}；专业：${body.meta?.major ?? "未填写"}；年级：${body.meta?.grade ?? "未知"}
 
-这位学生的文字画像：
+你的文字画像：
 ${profile}
 
-他的一些原始回答（用于引用细节）：
+你的一些原始回答（用于引用细节）：
 ${(body.digest ?? "").slice(0, 2500)}
 
 可供引用的公开社区帖子：
 ${postBlock}
 
-请给出 3–5 个最值得先验证的岗位，并写 3–4 段每段不少于 260 字的长篇相似经历。reference 和 basedOn 必须使用上面帖子的标题或来源。`,
+请只给出 2–3 个最值得先验证的岗位（不要再多了），第一个必须是最值得先试的；并写 2–3 段每段不少于 260 字的长篇相似经历。reference 和 basedOn 必须使用上面帖子的标题或来源。`,
         temperature: 0.6,
       });
-      guidance = { ...object, mode: "llm" };
+      guidance = {
+        ...object,
+        roles: object.roles.slice(0, 3),
+        stories: object.stories.slice(0, 3),
+        mode: "llm",
+      };
     } catch (err) {
       console.error("[jobs] generate failed:", err);
       guidance = { ...ruleJobs(body), mode: "rule" };
@@ -451,6 +458,55 @@ app.post("/api/agent/job-search", async (req, res) => {
   }
   const { postings, provider } = await searchJobPostings(keyword, body.city);
   res.json({ postings, searchLinks: jobSearchLinks(keyword), provider });
+});
+
+/** 采集脚本落盘的公开岗位数据（server/data/jobs.json），只读、带文件缓存 */
+app.get("/api/jobs", (req, res) => {
+  const keyword = String(req.query.keyword ?? "").trim().slice(0, 40);
+  const city = String(req.query.city ?? "").trim().slice(0, 20);
+  const limit = Math.min(40, Math.max(1, Number(req.query.limit) || 8));
+  const result = queryJobs({ keyword, city, limit });
+  res.json({ ...result, dataFile: undefined });
+});
+
+/** 按用户填写内容现场取岗位：先提取搜索词，再实时检索公开招聘结果，并合并已采集数据 */
+app.post("/api/jobs/smart", async (req, res) => {
+  const body = (req.body ?? {}) as {
+    direction?: string;
+    city?: string;
+    major?: string;
+    grade?: string;
+    profile?: string;
+    digest?: string;
+    fresh?: boolean;
+    limit?: number;
+  };
+  const limit = Math.min(12, Math.max(4, Number(body.limit) || 8));
+  try {
+    const result = await smartJobSearch(
+      {
+        direction: String(body.direction ?? "").slice(0, 30),
+        city: String(body.city ?? "").slice(0, 20),
+        major: String(body.major ?? "").slice(0, 40),
+        grade: String(body.grade ?? "").slice(0, 20),
+        profile: String(body.profile ?? "").slice(0, 1200),
+        digest: String(body.digest ?? "").slice(0, 1500),
+        fresh: Boolean(body.fresh),
+      },
+      limit,
+    );
+    res.json(result);
+  } catch {
+    res.json({
+      keywords: [],
+      keywordMode: "rule",
+      provider: "error",
+      fetchedAt: new Date().toISOString(),
+      items: [],
+      liveCount: 0,
+      datasetCount: 0,
+    });
+  }
 });
 
 app.post("/api/agent/cases", async (req, res) => {
@@ -665,8 +721,65 @@ app.post("/api/agent/interview-plan", async (req, res) => {
   }
 });
 
-const facetKeys = new Set(FACETS);
+const exampleSchema = z.object({
+  examples: z.array(z.string().min(8).max(90)).min(2).max(3),
+});
 
+function ruleExamples(major: string, angle: string): string[] {
+  const m = major || "本专业";
+  const map: Record<string, string[]> = {
+    经历: [
+      `在${m}的一门课或一次实践里，我完整做过一件事：……前后花了……，最后停在了……`,
+      `有一次${m}的作业或项目，我主动多做了一步：……，当时其实挺投入的`,
+    ],
+    他人视角: [
+      `带教老师或队友说过我……；我认同……，但不太认同……`,
+      `家里人觉得我……，我自己更在意……`,
+    ],
+    反事实: [
+      `如果没有成绩和考核要求，我大概还会……，因为……`,
+      `假设没人检查也不会写进简历，我可能不会……，更愿意把时间放在……`,
+    ],
+    现实约束: [
+      `家里希望我……；城市和收入上，我实际能接受……`,
+      `最卡住我的是……，因为……`,
+    ],
+  };
+  return map[angle] ?? map["经历"];
+}
+
+/** 针对单个问题现场生成填写示例：每个问题、每个专业单独生成，不复用固定文案 */
+app.post("/api/agent/interview-examples", async (req, res) => {
+  const body = (req.body ?? {}) as {
+    major?: string;
+    grade?: string;
+    title?: string;
+    prompt?: string;
+    angle?: string;
+  };
+  const major = (body.major ?? "").trim();
+  const angle = (body.angle ?? "经历").trim();
+  const question = (body.prompt ?? "").trim();
+  const model = llmModel();
+  if (!model || !question) {
+    res.json({ examples: ruleExamples(major, angle), mode: "rule" });
+    return;
+  }
+  try {
+    const { object } = await generateObject({
+      model,
+      schema: exampleSchema,
+      system: EXAMPLE_WRITER_SKILL,
+      prompt: `专业：${major || "未填写"}；年级：${body.grade || "未填写"}；角度：${angle}。\n问题标题：${body.title || ""}\n问题：${question}\n\n请给出 2–3 条示例回答。`,
+      temperature: 0.9,
+    });
+    res.json({ examples: object.examples, mode: "llm" });
+  } catch {
+    res.json({ examples: ruleExamples(major, angle), mode: "rule" });
+  }
+});
+
+const facetKeys = new Set(FACETS);
 const sceneSchema = z.object({
   scenes: z
     .array(

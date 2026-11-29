@@ -7,7 +7,8 @@ import { answerDigest, dimensionSummary, evidenceDigest, makeId, overallConfiden
 import { apiUrl } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import type { DimensionKey, Polarity } from "@/lib/types";
-import { Btn, Empty, Eyebrow, LinkBtn, Pill, ScoreBar, SectionHead, StatusBadge } from "@/components/ui";
+import { Btn, Empty, Eyebrow, LinkBtn, Pill, ResetButton, ScoreBar, SectionHead, StatusBadge } from "@/components/ui";
+import { MicButton } from "@/components/voice-input";
 
 const SOURCE_LABEL: Record<string, string> = {
   scene: "情景",
@@ -18,7 +19,7 @@ const SOURCE_LABEL: Record<string, string> = {
 };
 
 export default function ProfilePage() {
-  const { state, stats, rejectEvidence, restoreEvidence, addEvidence, setProfileText } = useStore();
+  const { state, stats, rejectEvidence, restoreEvidence, addEvidence, setProfileText, resetProfile } = useStore();
   const [openFacet, setOpenFacet] = useState<string | null>(null);
   const [tab, setTab] = useState<"active" | "rejected">("active");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
@@ -76,7 +77,7 @@ export default function ProfilePage() {
         <SectionHead
           index="STAGE 03 / EVIDENCE PROFILE"
           title="你的画像，不是一个总分"
-          desc="兴趣、效能、结果预期、价值和行为倾向分开呈现。没有证据的地方，就明确写“未知”。"
+          desc="有证据的写出来，没证据的标为未知。"
         />
         <div className="flex flex-wrap items-center gap-2 pb-1">
           <Pill tone={conf.level === "high" ? "teal" : conf.level === "mid" ? "gold" : "clay"}>
@@ -85,6 +86,7 @@ export default function ProfilePage() {
           <LinkBtn href="/report" size="sm" variant="ghost">
             生成报告
           </LinkBtn>
+          <ResetButton scope="画像" onReset={resetProfile} />
         </div>
       </div>
 
@@ -209,6 +211,9 @@ export default function ProfilePage() {
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                   />
+                  <div className="mt-2 flex justify-end">
+                    <MicButton onText={(t) => setDraft((v) => (v ? `${v} ${t}` : t))} />
+                  </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
                     <span className="text-[11px] text-[var(--muted)]">
                       你改过的版本会保留，重新生成会覆盖。报告和岗位建议会读到这段文字。

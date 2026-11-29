@@ -9,10 +9,11 @@ import { apiUrl } from "@/lib/api";
 import { classifyMajor } from "@/lib/major";
 import { useStore } from "@/lib/store";
 import type { Evidence } from "@/lib/types";
-import { Btn, Eyebrow, LinkBtn, Pill, SectionHead } from "@/components/ui";
+import { Btn, Eyebrow, LinkBtn, Pill, ResetButton, SectionHead } from "@/components/ui";
+import { MicButton } from "@/components/voice-input";
 
 export default function ExplorePage() {
-  const { state, hydrated, addSceneAnswer, setScenePack } = useStore();
+  const { state, hydrated, addSceneAnswer, setScenePack, resetScenes } = useStore();
   const discipline = classifyMajor(state.intake.major);
   const storedPack = state.scenePack;
   const scenes: Scene[] =
@@ -107,15 +108,20 @@ export default function ExplorePage() {
         <SectionHead
           index="STAGE 02 / SITUATION"
           title="真实处境，没有标准答案"
-          desc="每个情景只有一个主要观察目标。选项可以多选，也可以自己写。选完之后，我们还会问你“为什么”和“如果条件变了呢”。"
+          desc="遇到这种情形，你会怎么做？可以多选，也可以自己写。"
         />
         <div className="flex items-center gap-2 pb-1">
           <Pill tone="teal">{completed} / {allNodes.length} 已记录</Pill>
           <LinkBtn href="/profile" variant="ghost" size="sm">
             查看画像
           </LinkBtn>
+          <ResetButton scope="情景" onReset={resetScenes} />
         </div>
       </div>
+
+      <p className="text-[11.5px] text-[var(--muted)] rounded-[8px] border border-[var(--line)] bg-white/35 px-3.5 py-2.5">
+        可以放心选：你的选择和补充只保存在本机浏览器，不会存档到服务器。
+      </p>
 
       <div className="card p-4 md:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
@@ -493,6 +499,9 @@ function ScenePlayer({
                 value={customText}
                 onChange={(e) => setCustomText(e.target.value)}
               />
+              <div className="mt-2 flex justify-end">
+                <MicButton onText={(t) => setCustomText((v) => (v ? `${v} ${t}` : t))} />
+              </div>
             </div>
           </div>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
@@ -537,6 +546,9 @@ function ScenePlayer({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
+            <div className="mt-2 flex justify-end">
+              <MicButton onText={(t) => setReason((v) => (v ? `${v} ${t}` : t))} />
+            </div>
           </label>
 
           <label className="block mt-3">
@@ -551,6 +563,9 @@ function ScenePlayer({
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
+            <div className="mt-2 flex justify-end">
+              <MicButton onText={(t) => setNote((v) => (v ? `${v} ${t}` : t))} />
+            </div>
           </label>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">

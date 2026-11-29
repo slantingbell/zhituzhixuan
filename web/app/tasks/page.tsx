@@ -9,10 +9,11 @@ import { rankDirections, taskProgress } from "@/lib/engine";
 import { useStore } from "@/lib/store";
 import type { Evidence, TaskReflection } from "@/lib/types";
 import { apiUrl } from "@/lib/api";
-import { Btn, Eyebrow, Empty, LinkBtn, Pill, SectionHead } from "@/components/ui";
+import { Btn, Eyebrow, Empty, LinkBtn, Pill, ResetButton, SectionHead } from "@/components/ui";
+import { MicButton } from "@/components/voice-input";
 
 export default function TasksPage() {
-  const { state, stats, startTask, submitTask, saveTaskArtifact, skipTask } = useStore();
+  const { state, stats, startTask, submitTask, saveTaskArtifact, skipTask, resetTasks } = useStore();
   const [activeId, setActiveId] = useState<string>(MICRO_TASKS[0].id);
   const [created, setCreated] = useState<Evidence[]>([]);
   const [form, setForm] = useState<TaskReflection>({
@@ -144,13 +145,14 @@ export default function TasksPage() {
         <SectionHead
           index="STAGE 04 / REAL TASK"
           title="用一次真实体验，验证一个假设"
-          desc="任务不是考试。完成得好不等于喜欢，完成得差也不等于不适合。我们关注你投入、厌烦与想继续的部分。"
+          desc="用 20–30 分钟做一件真实的小事，看看你是喜欢过程，还是只喜欢结果。"
         />
         <div className="flex items-center gap-2 pb-1">
           <Pill tone="teal">{done.done} / {done.total} 已完成</Pill>
           <LinkBtn href="/profile" variant="ghost" size="sm">
             返回画像
           </LinkBtn>
+          <ResetButton scope="任务" onReset={resetTasks} />
         </div>
       </div>
 
@@ -320,6 +322,9 @@ export default function TasksPage() {
               value={artifactText}
               onChange={(e) => setArtifactText(e.target.value)}
             />
+            <div className="mt-2 flex justify-end">
+              <MicButton onText={(t) => setArtifactText((v) => (v ? `${v} ${t}` : t))} />
+            </div>
             <div className="flex flex-wrap items-center gap-3 mt-3">
               <label className="btn btn-ghost btn-sm cursor-pointer">
                 上传文件
@@ -450,6 +455,17 @@ export default function TasksPage() {
                       value={form[q.key as "engaged" | "drained" | "difficulty" | "insight"]}
                       onChange={(e) => setForm((f) => ({ ...f, [q.key]: e.target.value }))}
                     />
+                    <div className="mt-2 flex justify-end">
+                      <MicButton
+                        onText={(t) =>
+                          setForm((f) => {
+                            const key = q.key as "engaged" | "drained" | "difficulty" | "insight";
+                            const old = f[key] ?? "";
+                            return { ...f, [key]: old ? `${old} ${t}` : t };
+                          })
+                        }
+                      />
+                    </div>
                   </label>
                 ))}
               </div>

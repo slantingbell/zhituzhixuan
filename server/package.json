@@ -6,11 +6,13 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsup",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "jobs:collect": "node scripts/collect-jobs.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.125",
     "ai": "^7.0.183",
+    "cheerio": "^1.2.0",
     "cors": "^2.8.5",
     "express": "^5.1.0",
     "zod": "^4.1.13"
