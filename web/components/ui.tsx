@@ -198,3 +198,27 @@ export function Kbd({ children }: { children: React.ReactNode }) {
     </span>
   );
 }
+
+export function ResetButton({
+  scope,
+  onReset,
+  className = "",
+}: {
+  scope: string;
+  onReset: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={`btn btn-ghost btn-sm ${className}`}
+      onClick={() => {
+        if (window.confirm(`确定重置${scope}？\n\n此操作会清空你在这一模块填写的数据，且无法撤销。`)) {
+          onReset();
+        }
+      }}
+    >
+      重置{scope}
+    </button>
+  );
+}

@@ -851,7 +851,7 @@ export function answerDigest(state: AppState): string {
   if (i.disliked) lines.push(`不喜欢的课程/经历：${i.disliked}`);
   if (i.projects) lines.push(`项目经历：${i.projects}`);
   if (i.practice) lines.push(`实践经历：${i.practice}`);
-  if (i.others) lines.push(`别人怎么评价他：${i.others}`);
+  if (i.others) lines.push(`别人怎么评价你：${i.others}`);
   if (i.counterfactual) lines.push(`去掉成绩与要求后是否还愿意做：${i.counterfactual}`);
   if (i.confusion) lines.push(`当前困惑：${i.confusion}`);
 

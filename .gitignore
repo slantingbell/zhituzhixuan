@@ -35,3 +35,8 @@ Thumbs.db
 # 本地截图与临时文件
 .screenshots/
 tempCodeRunnerFile.py
+
+# 生成的汇报材料（PPT / 总报告 / 截图素材，单独提交课程平台，不入库）
+docs/*.pptx
+docs/*.docx
+docs/assets/

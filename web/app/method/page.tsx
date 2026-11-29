@@ -71,6 +71,28 @@ export default function MethodPage() {
         </div>
       </section>
 
+      <section className="card p-5 md:p-6">
+        <Eyebrow>PRIVACY</Eyebrow>
+        <h2 className="serif text-[22px] mt-1.5">你的回答存在哪里</h2>
+        <div className="mt-3 space-y-2.5 text-[12.5px] text-[var(--ink-2)] leading-relaxed">
+          <p>
+            <span className="text-[var(--teal-deep)] font-medium">只存在你的浏览器。</span>
+            我们不做账号系统，服务器也没有数据库，不会保存你的访谈、情景选择或报告。记录保存在浏览器
+            localStorage 里，清理浏览器数据或换设备后会看不到。
+          </p>
+          <p>
+            <span className="text-[var(--teal-deep)] font-medium">生成时会临时发送。</span>
+            点“生成画像 / 报告 / 岗位建议”时，相关文字会发给模型服务用于这一次生成，处理完不保留；检索相似经历时，
+            专业和少量画像摘要会发给搜索服务。
+          </p>
+          <p>所以可以放心写真实想法。写得越具体，结果越贴近你，而不是贴近一份标准答案。</p>
+          <p>
+            <span className="text-[var(--teal-deep)] font-medium">语音输入。</span>
+            语音识别由浏览器自带的语音服务完成，录音可能发送给浏览器厂商（例如微软），我们不接收也不保存录音，只把识别出的文字填进输入框。
+          </p>
+        </div>
+      </section>
+
       <section>
         <div className="flex items-end justify-between gap-3 mb-4">
           <div>
@@ -241,7 +263,7 @@ export default function MethodPage() {
             </p>
             <p>
               <span className="text-[var(--ink)] font-medium">数据：</span>
-              原型使用 localStorage 保存探索进度，不收集账号与设备信息；岗位数据为结构对齐真实字段的模拟数据。
+              原型使用 localStorage 保存探索进度，不收集账号与设备信息；岗位线索来自牛客、智联、猎聘的公开列表页，以及进入岗位页时按画像进行的现场检索，只保留标题、公司、城市、薪资与链接，不包含 HR 联系方式；匹配页下方的样例岗位仅用于演示粗排。
             </p>
             <p>
               <span className="text-[var(--ink)] font-medium">升级路径：</span>

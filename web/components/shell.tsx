@@ -7,7 +7,7 @@ import { apiUrl } from "@/lib/api";
 import { overallConfidence } from "@/lib/engine";
 import { useStore } from "@/lib/store";
 import { AgentDrawer } from "./agent-drawer";
-import { Kbd, Pill } from "./ui";
+import { Pill } from "./ui";
 
 const NAV = [
   {
@@ -22,8 +22,8 @@ const NAV = [
     ],
   },
   {
-    group: "辅助模块",
-    items: [{ href: "/matching", label: "岗位匹配", index: "A1" }],
+    group: "学习辅助",
+    items: [{ href: "/matching", label: "职业与学习路径", index: "A1" }],
   },
   {
     group: "说明",
@@ -173,16 +173,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
           <main className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-10 py-7 md:py-9">
             {children}
-            <footer className="mt-14 pt-6 border-t border-[var(--line)] text-[11.5px] text-[var(--muted)] leading-relaxed">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span>职途智选 · 证据驱动的职业探索原型</span>
-                <span className="flex items-center gap-2">
-                  结果不构成心理测量学结论 <Kbd>MVP</Kbd>
-                </span>
-              </div>
-              <p className="mt-2 max-w-[760px]">
-                情景选择只是线索，不等于真实行为。画像保留支持证据、反向证据与不确定性；真实任务也不能完全代表日常工作。
-              </p>
+            <footer className="mt-12 pt-5 border-t border-[var(--line)] text-[11.5px] text-[var(--muted)] flex flex-wrap items-center justify-between gap-2">
+              <span>职途智选 · 职业探索工具</span>
+              <span>记录只存本机浏览器，不存档到服务器 · 结果不构成测评结论</span>
             </footer>
           </main>
         </div>
